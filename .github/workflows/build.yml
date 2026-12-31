@@ -2,8 +2,12 @@ name: Bygg Fotobacken
 
 on:
   push:
+    branches: [main]
     paths:
-      - '**.zip'
+      - 'app/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
 
 permissions:
@@ -19,31 +23,14 @@ jobs:
     steps:
       - name: Hämta repot
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      - name: Hitta senast uppladdade zip
-        id: zip
+      - name: Kontrollera nyckel och Dropbox
         run: |
-          ZIP=$(git log -1 --name-only --pretty=format: -- '*.zip' | grep -v '^$' | head -1)
-          if [ -z "$ZIP" ] || [ ! -f "$ZIP" ]; then ZIP="Fotobacken.zip"; fi
-          if [ ! -f "$ZIP" ]; then echo "::error::Hittar ingen zip-fil i repot"; exit 1; fi
-          echo "Använder: $ZIP"
-          echo "file=$ZIP" >> "$GITHUB_OUTPUT"
-
-      - name: Packa upp
-        id: src
-        run: |
-          rm -rf src && mkdir src
-          unzip -q "${{ steps.zip.outputs.file }}" -d src
-          ROOT=$(find src -maxdepth 3 \( -name settings.gradle.kts -o -name settings.gradle \) -not -path '*/__MACOSX/*' | head -1 | xargs -r dirname)
-          if [ -z "$ROOT" ]; then echo "::error::Ingen settings.gradle(.kts) i zip-filen"; exit 1; fi
-          echo "Projektrot: $ROOT"
-          echo "root=$ROOT" >> "$GITHUB_OUTPUT"
-          if [ ! -f "$ROOT/app/fotobacken.keystore" ]; then
-            echo "::warning::app/fotobacken.keystore saknas – APK:n får inte den fasta signaturen"
+          if [ ! -f app/fotobacken.keystore ]; then
+            echo "::error::app/fotobacken.keystore saknas – appen skulle inte kunna installeras ovanpå den gamla"
+            exit 1
           fi
-          if [ -z "$DROPBOX_APP_KEY" ] && ! grep -q '^DROPBOX_APP_KEY=.\+' "$ROOT/gradle.properties"; then
+          if [ -z "$DROPBOX_APP_KEY" ] && ! grep -q '^DROPBOX_APP_KEY=.\+' gradle.properties; then
             echo "::warning::Ingen Dropbox-nyckel – Dropbox-fliken blir avstängd i den här APK:n"
           fi
 
@@ -59,10 +46,9 @@ jobs:
           gradle-version: '8.9'
 
       - name: Bygg (assembleRelease)
-        working-directory: ${{ steps.src.outputs.root }}
         run: |
           set -o pipefail
-          gradle assembleRelease --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/bygglogg.txt"
+          gradle assembleRelease --stacktrace 2>&1 | tee bygglogg.txt
 
       - name: Spara bygglogg vid fel
         if: failure()
@@ -73,7 +59,7 @@ jobs:
 
       - name: Döp om APK
         run: |
-          APK=$(find "${{ steps.src.outputs.root }}" -path '*build/outputs/apk/release/*.apk' | head -1)
+          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
           if [ -z "$APK" ]; then echo "::error::Ingen APK hittades"; exit 1; fi
           cp "$APK" Fotobacken.apk
 
@@ -81,6 +67,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Fotobacken bygge ${{ github.run_number }}
+          name: Fotobacken ${{ github.run_number }}
           files: Fotobacken.apk
           make_latest: true

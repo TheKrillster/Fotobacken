@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fotobackens form: fyra tunna beskärningsvinklar runt en bild i 3:2. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#0F6B6A" android:pathData="M40,45h28v18h-28z" />
+    <path android:strokeColor="#171412" android:strokeWidth="2.4"
+        android:pathData="M33,46V38H41M67,38H75V46M75,62V70H67M41,70H33V62" />
+</vector>
